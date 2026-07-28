@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: agendaja-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: agendaja
+      POSTGRES_PASSWORD: agendaja
+      POSTGRES_DB: agendaja
+    ports:
+      - "5432:5432"
+    volumes:
+      - agendaja-db-data:/var/lib/postgresql/data
+
+volumes:
+  agendaja-db-data:

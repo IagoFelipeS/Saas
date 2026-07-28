@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Dono do negócio (quem faz login no painel)
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  createdAt    DateTime  @default(now())
+
+  business     Business?
+}
+
+// O negócio/estabelecimento (multi-tenant: 1 usuário = 1 negócio no MVP)
+model Business {
+  id          String        @id @default(cuid())
+  name        String
+  slug        String        @unique
+  description String?
+  phone       String?
+  timezone    String        @default("America/Sao_Paulo")
+  createdAt   DateTime      @default(now())
+
+  ownerId     String        @unique
+  owner       User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  services     Service[]
+  workingHours WorkingHour[]
+  appointments Appointment[]
+}
+
+// Serviço oferecido (ex: Corte de cabelo, Consulta)
+model Service {
+  id          String   @id @default(cuid())
+  name        String
+  durationMin Int      // duração em minutos
+  priceCents  Int      @default(0)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  appointments Appointment[]
+
+  @@index([businessId])
+}
+
+// Horário de funcionamento por dia da semana (0 = domingo ... 6 = sábado)
+model WorkingHour {
+  id          String   @id @default(cuid())
+  weekday     Int      // 0-6
+  startMinute Int      // minutos desde a meia-noite (ex: 540 = 09:00)
+  endMinute   Int      // minutos desde a meia-noite (ex: 1080 = 18:00)
+
+  businessId  String
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, weekday])
+  @@index([businessId])
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+// Agendamento feito por um cliente
+model Appointment {
+  id            String            @id @default(cuid())
+  customerName  String
+  customerEmail String?
+  customerPhone String?
+  notes         String?
+  startAt       DateTime
+  endAt         DateTime
+  status        AppointmentStatus @default(PENDING)
+  createdAt     DateTime          @default(now())
+
+  businessId    String
+  business      Business          @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  serviceId     String
+  service       Service           @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@index([businessId, startAt])
+  @@index([serviceId])
+}
